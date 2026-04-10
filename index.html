@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>AI Slop Checker</title>
+  <style>
+    body {
+      font-family: Arial;
+      background: #111;
+      color: white;
+      text-align: center;
+      padding: 40px;
+    }
+
+    textarea {
+      width: 80%;
+      height: 100px;
+      margin: 10px;
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+    }
+
+    button {
+      padding: 12px 20px;
+      margin-top: 10px;
+      border: none;
+      border-radius: 8px;
+      background: #00ff99;
+      color: black;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    #result {
+      margin-top: 20px;
+      font-size: 18px;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h1>🤖 AI Slop Checker</h1>
+
+  <textarea id="bio" placeholder="Paste Twitter bio..."></textarea><br>
+  <textarea id="tweets" placeholder="Paste tweets..."></textarea><br>
+
+  <button onclick="checkSlop()">Check Slop</button>
+
+  <div id="result"></div>
+
+  <!-- 🔥 Your Script Goes Here -->
+  <!-- PASTE YOUR V3 SCRIPT HERE -->
+
+</body>
+</html><script>
+function checkSlop() {
+  let rawText =
+    document.getElementById("bio").value + " " +
+    document.getElementById("tweets").value;
+
+  let text = rawText.toLowerCase();
+
+  let score = 0;
+  let reasons = [];
+
+  let words = text.split(/\s+/).filter(w => w.length > 2);
+
+  // ✅ Better sentence detection
+  let sentences = text.match(/[^.!?]+[.!?]+/g) || [];
+
+  // 🔹 1. Lexical Diversity
+  let uniqueWords = new Set(words);
+  let diversity = uniqueWords.size / (words.length || 1);
+
+  if (diversity < 0.45) {
+    score += 20;
+    reasons.push("Very low vocabulary diversity (AI-like repetition)");
+  }
+
+  // 🔹 2. Sentence length consistency (tuned)
+  let lengths = sentences.map(s => s.trim().split(/\s+/).length);
+  let avg = lengths.reduce((a,b)=>a+b,0) / (lengths.length || 1);
+
+  let variance = lengths.reduce((sum, l) => sum + Math.pow(l - avg, 2), 0) / (lengths.length || 1);
+
+  if (variance < 4 && sentences.length > 4) {
+    score += 15;
+    reasons.push("Uniform sentence length (possible AI generation)");
+  }
+
+  // 🔹 3. Buzzwords + phrases
+  const hypeWords = [
+    "success","wealth","mindset","growth","hustle","grind",
+    "win","money","freedom","discipline","focus"
+  ];
+
+  const hypePhrases = ["level up"];
+
+  let hypeCount = words.filter(w => hypeWords.includes(w)).length;
+
+  hypePhrases.forEach(p => {
+    if (text.includes(p)) hypeCount += 2;
+  });
+
+  if (hypeCount / (words.length || 1) > 0.06) {
+    score += 15;
+    reasons.push("Heavy use of generic hustle/buzzwords");
+  }
+
+  // 🔹 4. CTA spam
+  const ctas = ["dm me","link in bio","follow me","click below","join now"];
+  ctas.forEach(cta => {
+    if (text.includes(cta)) {
+      score += 10;
+      reasons.push("Engagement bait detected: " + cta);
+    }
+  });
+
+  // 🔹 5. Emoji detection (improved)
+  let emojis = text.match(/[\p{Emoji}]/gu);
+  if (emojis && emojis.length > 6) {
+    score += 10;
+    reasons.push("Too many emojis (low-signal content)");
+  }
+
+  // 🔹 6. Punctuation simplicity (relaxed)
+  if (!text.includes(",") && sentences.length > 5 && words.length > 40) {
+    score += 10;
+    reasons.push("Overly simple sentence structure");
+  }
+
+  // 🔹 7. Phrase repetition (tuned)
+  let phraseMap = {};
+  for (let i = 0; i < words.length - 1; i++) {
+    let phrase = words[i] + " " + words[i+1];
+    phraseMap[phrase] = (phraseMap[phrase] || 0) + 1;
+  }
+
+  let repeatedPhrases = Object.values(phraseMap).filter(v => v > 3).length;
+
+  if (repeatedPhrases > 1) {
+    score += 15;
+    reasons.push("Repeated phrasing detected");
+  }
+
+  // 🔹 8. AI-style sentence starters
+  const aiStarters = [
+    "in today's world",
+    "it's important to",
+    "the key to success",
+    "many people believe",
+    "in conclusion"
+  ];
+
+  aiStarters.forEach(phrase => {
+    if (text.includes(phrase)) {
+      score += 10;
+      reasons.push('Generic AI-style phrasing: "' + phrase + '"');
+    }
+  });
+
+  // 🔹 9. Specificity check (fixed proper noun detection)
+  let hasNumbers = /\d/.test(text);
+
+  let hasProperNouns = /\b[A-Z][a-z]{2,}\b/g.test(rawText);
+
+  if (!hasNumbers && !hasProperNouns && words.length > 30) {
+    score += 10;
+    reasons.push("Lacks specific details (common in AI text)");
+  }
+
+  // 🔹 10. Word length balance (AI smoothness signal)
+  let shortWords = words.filter(w => w.length <= 4).length;
+  let longWords = words.filter(w => w.length >= 8).length;
+
+  if (Math.abs(shortWords - longWords) < words.length * 0.1) {
+    score += 10;
+    reasons.push("Unnaturally balanced word lengths");
+  }
+
+  // 🔹 11. Repetitive sentence openings
+  let starters = sentences.map(s => s.trim().split(/\s+/)[0]);
+  let starterSet = new Set(starters);
+
+  if (starters.length > 3 && starterSet.size / starters.length < 0.6) {
+    score += 10;
+    reasons.push("Repetitive sentence openings");
+  }
+
+  // 🔹 12. Too formal (lack of contractions)
+  if (!text.includes("'") && words.length > 30) {
+    score += 5;
+    reasons.push("Lacks natural contractions (too formal)");
+  }
+
+  // 🔹 Final score cap
+  let finalScore = Math.min(score, 100);
+
+  // 🔹 Verdict
+  let verdict = "";
+  if (finalScore < 25) verdict = "🟢 Likely Human";
+  else if (finalScore < 50) verdict = "🟡 Slightly Sus";
+  else if (finalScore < 75) verdict = "🟠 Probably AI Slop";
+  else verdict = "🔴 Certified AI Slop";
+
+  document.getElementById("result").innerHTML =
+    `<b>Slop Score:</b> ${finalScore}/100 (${verdict})<br><br>` +
+    (reasons.length ? reasons.join("<br>") : "Clean. Surprisingly human 👀");
+}
+</script>
